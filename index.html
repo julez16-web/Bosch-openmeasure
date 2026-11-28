@@ -79,7 +79,8 @@ $('btnConnect').onclick=()=>connect(false);
 $('btnAll').onclick=()=>connect(true);
 function log(t){$('log').textContent+=t+'\n';$('log').scrollTop=1e9}
 const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' ');
-const EXTRA=['0000180a-0000-1000-8000-00805f9b34fb','0000180f-0000-1000-8000-00805f9b34fb'];
+const SVC2='0000fde8-0000-1000-8000-00805f9b34fb';
+const EXTRA=[SVC2,'0000180a-0000-1000-8000-00805f9b34fb','0000180f-0000-1000-8000-00805f9b34fb'];
 async function connect(all){
   if(!navigator.bluetooth){alert('Web Bluetooth fehlt. iPhone: App „Bluefy“ nutzen.');return}
   let step='Gerät wählen';
@@ -87,21 +88,28 @@ async function connect(all){
     const opt=[SVC,...EXTRA];
     const req=o=>navigator.bluetooth.requestDevice(o);
     let dev;try{dev=await req(all?{acceptAllDevices:true,optionalServices:opt}:{filters:[{namePrefix:'AD '},{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'BOSCH'},{services:[SVC]}],optionalServices:opt})}
-    catch(e){if(e&&e.name==='NotFoundError'&&/cancel/i.test(e.message||''))throw e;log('Versuch 1: '+(e&&(e.name+': '+e.message)));dev=await req({acceptAllDevices:true,optionalServices:[SVC]})}
+    catch(e){if(e&&e.name==='NotFoundError'&&/cancel/i.test(e.message||''))throw e;log('Versuch 1: '+(e&&(e.name+': '+e.message)));dev=await req({acceptAllDevices:true,optionalServices:[SVC,SVC2]})}
     log('Gerät: '+dev.name);$('status').textContent='verbinde…';
     dev.addEventListener('gattserverdisconnected',()=>{$('status').textContent='getrennt';log('getrennt');chr=null});
     step='GATT verbinden';const srv=await dev.gatt.connect();log('GATT verbunden');
     step='Dienste lesen';let svcs=[];try{svcs=await srv.getPrimaryServices()}catch(e){log('Dienstliste: '+(e&&e.message||e))}
     for(const sv of svcs){log('Dienst '+sv.uuid);try{for(const c of await sv.getCharacteristics()){const p=c.properties;log('  Merkmal '+c.uuid+' ['+['read','write','writeWithoutResponse','notify','indicate'].filter(k=>p[k]).join(',')+']')}}catch(e){log('  ?'+(e&&e.message||e))}}
-    step='Bosch-Dienst';const svc=await srv.getPrimaryService(SVC);
-    step='Bosch-Merkmal';chr=await svc.getCharacteristic(CHR);
-    chr.addEventListener('characteristicvaluechanged',e=>{const b=new Uint8Array(e.target.value.buffer);log('← '+hex(b));parse(b)});
+    step='Bosch-Dienst';let svc=null;
+    for(const u of [SVC,SVC2]){try{svc=await srv.getPrimaryService(u);log('nutze Dienst '+u);break}catch(_){}}
+    if(!svc)throw new Error('kein Bosch-Dienst');
+    step='Bosch-Merkmal';const cs=await svc.getCharacteristics();
+    chr=cs.find(c=>c.properties.notify||c.properties.indicate)||cs[0];log('nutze Merkmal '+chr.uuid);
+    chr.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);log('← '+hex(b));parse(b)});
     step='Benachrichtigungen';await chr.startNotifications();
-    step='Auto-Sync senden';await chr.writeValue(AUTOSYNC);log('→ '+hex(AUTOSYNC));
+    step='Auto-Sync senden';try{if(chr.properties.writeWithoutResponse&&chr.writeValueWithoutResponse)await chr.writeValueWithoutResponse(AUTOSYNC);else await chr.writeValue(AUTOSYNC)}catch(e){log('Auto-Sync nicht gesendet: '+(e&&e.message))}log('→ '+hex(AUTOSYNC));
     $('status').textContent='✓ '+(dev.name||'Laser');log('bereit – jetzt messen');
   }catch(e){const m=(e&&(e.name+': '+e.message))||String(e);$('status').textContent='Fehler bei '+step;log('FEHLER bei „'+step+'“: '+m)}
 }
 function parse(b){
+  for(let i=0;i+11<=b.length;i++)if(b[i]===0xC0&&b[i+1]===0x55&&b[i+2]===0x10){const m=new DataView(b.buffer,b.byteOffset).getFloat32(i+7,true);if(m>0&&m<300){take(m);return}}
+  const dv=new DataView(b.buffer,b.byteOffset,b.byteLength),c=[];for(let i=0;i+4<=b.length;i++){const f=dv.getFloat32(i,true);if(f>0.05&&f<100)c.push(i+':'+f.toFixed(3))}
+  if(c.length)log('  mögliche Werte: '+c.join('  '));
+  return;
   // Messpaket: C0 55 10 06 ... Distanz als float32 LE ab Byte 7 (Meter)
   if(b.length>=11&&b[0]===0xC0&&b[1]===0x55&&b[2]===0x10){
     const m=new DataView(b.buffer,b.byteOffset).getFloat32(7,true);
