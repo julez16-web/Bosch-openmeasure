@@ -79,13 +79,15 @@ $('btnConnect').onclick=()=>connect(false);
 $('btnAll').onclick=()=>connect(true);
 function log(t){$('log').textContent+=t+'\n';$('log').scrollTop=1e9}
 const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' ');
-const EXTRA=[0x180a,0x180f,0x1800,0x1801];
+const EXTRA=['0000180a-0000-1000-8000-00805f9b34fb','0000180f-0000-1000-8000-00805f9b34fb'];
 async function connect(all){
   if(!navigator.bluetooth){alert('Web Bluetooth fehlt. iPhone: App „Bluefy“ nutzen.');return}
   let step='Gerät wählen';
   try{
     const opt=[SVC,...EXTRA];
-    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:opt}:{filters:[{namePrefix:'AD '},{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'BOSCH'},{services:[SVC]}],optionalServices:opt});
+    const req=o=>navigator.bluetooth.requestDevice(o);
+    let dev;try{dev=await req(all?{acceptAllDevices:true,optionalServices:opt}:{filters:[{namePrefix:'AD '},{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'BOSCH'},{services:[SVC]}],optionalServices:opt})}
+    catch(e){if(e&&e.name==='NotFoundError'&&/cancel/i.test(e.message||''))throw e;log('Versuch 1: '+(e&&(e.name+': '+e.message)));dev=await req({acceptAllDevices:true,optionalServices:[SVC]})}
     log('Gerät: '+dev.name);$('status').textContent='verbinde…';
     dev.addEventListener('gattserverdisconnected',()=>{$('status').textContent='getrennt';log('getrennt');chr=null});
     step='GATT verbinden';const srv=await dev.gatt.connect();log('GATT verbunden');
