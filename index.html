@@ -52,6 +52,10 @@ tr.active{outline:2px solid var(--acc);outline-offset:-2px}
     <div class="muted" id="stats"></div>
   </div>
   <div class="card" style="margin-top:12px">
+    <h2>Bluetooth-Protokoll</h2>
+    <pre id="log" style="white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;margin:0"></pre>
+  </div>
+  <div class="card" style="margin-top:12px">
     <h2>Export</h2>
     <div class="row"><button class="sec" id="btnSvg">SVG</button><button class="sec" id="btnJson">JSON</button><button class="sec" id="btnCsv">CSV</button></div>
     <div class="row"><label class="sec" style="cursor:pointer">JSON laden <input type="file" id="fileIn" accept=".json" hidden></label></div>
@@ -73,19 +77,27 @@ let chr=null;
 const $=id=>document.getElementById(id);
 $('btnConnect').onclick=()=>connect(false);
 $('btnAll').onclick=()=>connect(true);
+function log(t){$('log').textContent+=t+'\n';$('log').scrollTop=1e9}
+const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+const EXTRA=[0x180a,0x180f,0x1800,0x1801];
 async function connect(all){
-  if(!navigator.bluetooth){alert('Web Bluetooth fehlt. iPhone: App „Bluefy“ nutzen. Android/PC: Chrome oder Edge.');return}
+  if(!navigator.bluetooth){alert('Web Bluetooth fehlt. iPhone: App „Bluefy“ nutzen.');return}
+  let step='Gerät wählen';
   try{
-    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[SVC]}:{filters:[{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'BOSCH'},{services:[SVC]}],optionalServices:[SVC]});
-    $('status').textContent='verbinde…';
-    dev.addEventListener('gattserverdisconnected',()=>{$('status').textContent='getrennt';chr=null});
-    const srv=await dev.gatt.connect();
-    chr=await (await srv.getPrimaryService(SVC)).getCharacteristic(CHR);
-    chr.addEventListener('characteristicvaluechanged',e=>parse(new Uint8Array(e.target.value.buffer)));
-    await chr.startNotifications();
-    await chr.writeValue(AUTOSYNC);
-    $('status').textContent='✓ '+(dev.name||'GLM');
-  }catch(e){$('status').textContent='Fehler: '+e.message}
+    const opt=[SVC,...EXTRA];
+    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:opt}:{filters:[{namePrefix:'AD '},{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'BOSCH'},{services:[SVC]}],optionalServices:opt});
+    log('Gerät: '+dev.name);$('status').textContent='verbinde…';
+    dev.addEventListener('gattserverdisconnected',()=>{$('status').textContent='getrennt';log('getrennt');chr=null});
+    step='GATT verbinden';const srv=await dev.gatt.connect();log('GATT verbunden');
+    step='Dienste lesen';let svcs=[];try{svcs=await srv.getPrimaryServices()}catch(e){log('Dienstliste: '+(e&&e.message||e))}
+    for(const sv of svcs){log('Dienst '+sv.uuid);try{for(const c of await sv.getCharacteristics()){const p=c.properties;log('  Merkmal '+c.uuid+' ['+['read','write','writeWithoutResponse','notify','indicate'].filter(k=>p[k]).join(',')+']')}}catch(e){log('  ?'+(e&&e.message||e))}}
+    step='Bosch-Dienst';const svc=await srv.getPrimaryService(SVC);
+    step='Bosch-Merkmal';chr=await svc.getCharacteristic(CHR);
+    chr.addEventListener('characteristicvaluechanged',e=>{const b=new Uint8Array(e.target.value.buffer);log('← '+hex(b));parse(b)});
+    step='Benachrichtigungen';await chr.startNotifications();
+    step='Auto-Sync senden';await chr.writeValue(AUTOSYNC);log('→ '+hex(AUTOSYNC));
+    $('status').textContent='✓ '+(dev.name||'Laser');log('bereit – jetzt messen');
+  }catch(e){const m=(e&&(e.name+': '+e.message))||String(e);$('status').textContent='Fehler bei '+step;log('FEHLER bei „'+step+'“: '+m)}
 }
 function parse(b){
   // Messpaket: C0 55 10 06 ... Distanz als float32 LE ab Byte 7 (Meter)
