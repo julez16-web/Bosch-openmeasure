@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OpenMeasure</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--fg:#1b2430;--muted:#66717f;--acc:#005691;--acc2:#e20015;--line:#d5dbe2}
+@media (prefers-color-scheme:dark){:root{--bg:#11151a;--card:#1b2129;--fg:#e8edf2;--muted:#93a0ae;--acc:#4ea3e0;--acc2:#ff5a68;--line:#2c3540}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,sans-serif}
+header{background:var(--acc);color:#fff;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}
+main{max-width:1100px;margin:auto;padding:12px 16px;display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:900px){main{grid-template-columns:380px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h2{font-size:15px;margin:0 0 8px}
+button{font:inherit;border:0;border-radius:8px;padding:8px 12px;background:var(--acc);color:#fff;cursor:pointer}
+button.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button.del{background:transparent;color:var(--acc2);padding:4px 8px}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:100%}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0}
+.big{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse}td,th{padding:4px;border-bottom:1px solid var(--line);text-align:left}
+tr.active{outline:2px solid var(--acc);outline-offset:-2px}
+#plan,#view3d{width:100%;height:360px;border:1px solid var(--line);border-radius:8px;background:var(--bg);touch-action:none}
+.tabs button{margin-right:4px}
+#status{font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>OpenMeasure · GLM 50C</h1>
+  <span id="status">nicht verbunden</span>
+  <button id="btnConnect">Laser verbinden</button>
+</header>
+<main>
+<section>
+  <div class="card">
+    <h2>Letzter Messwert</h2>
+    <div class="big" id="last">– m</div>
+    <div class="muted">Messung am Gerät auslösen – der Wert landet automatisch im markierten Feld.</div>
+    <div class="row"><input id="manual" type="number" step="0.001" placeholder="oder manuell (m)"><button id="btnManual">übernehmen</button></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>Raum</h2>
+    <div class="row"><select id="roomSel"></select><button class="sec" id="btnNewRoom">+ Raum</button></div>
+    <div class="row"><input id="roomName" placeholder="Name"></div>
+    <div class="row"><label style="width:120px">Raumhöhe</label><input id="height" type="number" step="0.01"></div>
+    <table><thead><tr><th>#</th><th>Wand (m)</th><th>Knick</th><th></th></tr></thead><tbody id="walls"></tbody></table>
+    <div class="row"><button class="sec" id="btnAddWall">+ Wand</button><button class="sec" id="btnClose">Raum schließen</button></div>
+    <div class="muted" id="stats"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>Export</h2>
+    <div class="row"><button class="sec" id="btnSvg">SVG</button><button class="sec" id="btnJson">JSON</button><button class="sec" id="btnCsv">CSV</button></div>
+    <div class="row"><label class="sec" style="cursor:pointer">JSON laden <input type="file" id="fileIn" accept=".json" hidden></label></div>
+  </div>
+</section>
+<section class="card">
+  <div class="tabs"><button id="tab2d">2D-Skizze</button><button class="sec" id="tab3d">3D</button></div>
+  <svg id="plan" style="margin-top:8px"></svg>
+  <div id="view3d" style="display:none;margin-top:8px"></div>
+  <div class="muted" style="margin-top:6px">Wände werden im Uhrzeigersinn aneinandergereiht; „Knick“ = Drehwinkel zur nächsten Wand (90° = rechter Winkel). 3D: ziehen zum Drehen, Mausrad/Pinch zum Zoomen.</div>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ---------- Bosch GLM BLE-Protokoll (reverse-engineered, GLM 50C/100C) ----------
+const SVC='02a6c0d0-0451-4000-b000-fb3210111989', CHR='02a6c0d1-0451-4000-b000-fb3210111989';
+const AUTOSYNC=new Uint8Array([0xC0,0x55,0x02,0x01,0x00,0x1A]);
+let chr=null;
+const $=id=>document.getElementById(id);
+$('btnConnect').onclick=async()=>{
+  if(!navigator.bluetooth){alert('Web Bluetooth fehlt. iPhone: App „Bluefy“ nutzen. Android/PC: Chrome oder Edge.');return}
+  try{
+    const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Bosch'},{namePrefix:'GLM'},{services:[SVC]}],optionalServices:[SVC]});
+    $('status').textContent='verbinde…';
+    dev.addEventListener('gattserverdisconnected',()=>{$('status').textContent='getrennt';chr=null});
+    const srv=await dev.gatt.connect();
+    chr=await (await srv.getPrimaryService(SVC)).getCharacteristic(CHR);
+    chr.addEventListener('characteristicvaluechanged',e=>parse(new Uint8Array(e.target.value.buffer)));
+    await chr.startNotifications();
+    await chr.writeValue(AUTOSYNC);
+    $('status').textContent='✓ '+(dev.name||'GLM');
+  }catch(e){$('status').textContent='Fehler: '+e.message}
+};
+function parse(b){
+  // Messpaket: C0 55 10 06 ... Distanz als float32 LE ab Byte 7 (Meter)
+  if(b.length>=11&&b[0]===0xC0&&b[1]===0x55&&b[2]===0x10){
+    const m=new DataView(b.buffer,b.byteOffset).getFloat32(7,true);
+    if(m>0&&m<300)take(m);
+  }
+}
+// ---------- Datenmodell ----------
+let rooms=load()||[newRoom('Raum 1')], cur=0, target={k:'wall',i:0};
+function newRoom(n){return{name:n,height:2.5,walls:[{l:0,a:90},{l:0,a:90},{l:0,a:90},{l:0,a:90}]}}
+function load(){try{return JSON.parse(localStorage.getItem('om_rooms'))}catch(e){return null}}
+function save(){try{localStorage.setItem('om_rooms',JSON.stringify(rooms))}catch(e){}}
+const R=()=>rooms[cur];
+function take(m){
+  $('last').textContent=m.toFixed(3)+' m';
+  const r=R();
+  if(target.k==='h'){r.height=+m.toFixed(3);target={k:'wall',i:r.walls.findIndex(w=>!w.l)}}
+  else{
+    if(target.i<0||target.i>=r.walls.length){r.walls.push({l:0,a:90});target.i=r.walls.length-1}
+    r.walls[target.i].l=+m.toFixed(3);
+    target.i=r.walls.findIndex(w=>!w.l); if(target.i<0)target={k:'h'};
+  }
+  render();
+}
+$('btnManual').onclick=()=>{const v=parseFloat($('manual').value);if(v>0){take(v);$('manual').value=''}};
+$('btnAddWall').onclick=()=>{R().walls.push({l:0,a:90});target={k:'wall',i:R().walls.length-1};render()};
+$('btnNewRoom').onclick=()=>{rooms.push(newRoom('Raum '+(rooms.length+1)));cur=rooms.length-1;target={k:'wall',i:0};render()};
+$('roomSel').onchange=e=>{cur=+e.target.value;render()};
+$('roomName').oninput=e=>{R().name=e.target.value;save();renderSel()};
+$('height').onchange=e=>{R().height=+e.target.value;render()};
+$('height').onfocus=()=>{target={k:'h'};markRows()};
+$('btnClose').onclick=()=>{ // letzte Wand so setzen, dass Polygon schließt
+  const r=R(),p=pts(r.walls.slice(0,-1)),a=p[p.length-1],b=p[0];
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]);r.walls[r.walls.length-1].l=+L.toFixed(3);render();
+};
+// ---------- Geometrie ----------
+function pts(walls){let x=0,y=0,d=0;const p=[[0,0]];for(const w of walls){x+=w.l*Math.cos(d);y+=w.l*Math.sin(d);p.push([x,y]);d+=(w.a||0)*Math.PI/180}return p}
+function area(p){let s=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2}
+// ---------- UI ----------
+function renderSel(){$('roomSel').innerHTML=rooms.map((r,i)=>`<option value=${i} ${i===cur?'selected':''}>${r.name}</option>`).join('')}
+function markRows(){[...$('walls').children].forEach((tr,i)=>tr.classList.toggle('active',target.k==='wall'&&target.i===i));$('height').style.outline=target.k==='h'?'2px solid var(--acc)':''}
+function render(){
+  save();renderSel();const r=R();$('roomName').value=r.name;$('height').value=r.height;
+  $('walls').innerHTML=r.walls.map((w,i)=>`<tr data-i=${i}><td>${i+1}</td><td><input type=number step=0.001 value=${w.l||''} data-f=l></td><td><input type=number step=1 value=${w.a} data-f=a style="width:70px"></td><td><button class=del>✕</button></td></tr>`).join('');
+  [...$('walls').children].forEach(tr=>{const i=+tr.dataset.i;
+    tr.querySelectorAll('input').forEach(inp=>{inp.onfocus=()=>{target={k:'wall',i};markRows()};inp.onchange=()=>{r.walls[i][inp.dataset.f]=+inp.value;render()}});
+    tr.querySelector('.del').onclick=()=>{r.walls.splice(i,1);render()}});
+  markRows();
+  const p=pts(r.walls),gap=Math.hypot(p.at(-1)[0],p.at(-1)[1]),poly=p.slice(0,-1);
+  const A=area(poly),U=r.walls.reduce((s,w)=>s+w.l,0);
+  $('stats').textContent=`Fläche ${A.toFixed(2)} m² · Umfang ${U.toFixed(2)} m · Volumen ${(A*r.height).toFixed(2)} m³ · Wandfläche ${(U*r.height).toFixed(2)} m²`+(gap>0.02?` · ⚠ Raum offen (${gap.toFixed(2)} m)`:'');
+  draw2d(p);if(three)build3d();
+}
+function svgString(p,labels=true){
+  const r=R(),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
+  const minX=Math.min(...xs),minY=Math.min(...ys),w=Math.max(...xs)-minX||1,h=Math.max(...ys)-minY||1,pad=Math.max(w,h)*.15;
+  const fs=Math.max(w,h)*.04;let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX-pad} ${minY-pad} ${w+2*pad} ${h+2*pad}">`;
+  s+=`<polygon points="${p.map(q=>q.join(',')).join(' ')}" fill="rgba(0,86,145,.12)" stroke="#005691" stroke-width="${fs*.25}" stroke-linejoin="round"/>`;
+  r.walls.forEach((wl,i)=>{const a=p[i],b=p[i+1];if(!wl.l)return;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    const nx=-Math.sin(ang)*fs*1.1,ny=Math.cos(ang)*fs*1.1;let deg=ang*180/Math.PI;if(deg>90||deg<-90)deg+=180;
+    s+=`<text x="${mx-nx}" y="${my-ny}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" fill="#888" transform="rotate(${deg} ${mx-nx} ${my-ny})" font-family="sans-serif">${wl.l.toFixed(2)}</text>`});
+  return s+'</svg>';
+}
+function draw2d(p){$('plan').outerHTML=svgString(p).replace('<svg ','<svg id="plan" style="margin-top:8px;'+($('plan').style.display==='none'?'display:none':'')+'" ');}
+// ---------- 3D ----------
+let three=null;
+function init3d(){const el=$('view3d'),W=el.clientWidth,H=el.clientHeight;
+  const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setSize(W,H);ren.setPixelRatio(devicePixelRatio);el.appendChild(ren.domElement);
+  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,W/H,.1,500);
+  sc.add(new THREE.AmbientLight(0xffffff,.6));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(5,10,7);sc.add(dl);
+  const g=new THREE.Group();sc.add(g);three={ren,sc,cam,g,rx:.9,ry:.6,dist:10};
+  let drag=null,pinch=0;const c=ren.domElement;
+  c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
+  c.onpointermove=e=>{if(!drag)return;three.ry+=(e.clientX-drag[0])*.01;three.rx=Math.max(.1,Math.min(1.5,three.rx+(e.clientY-drag[1])*.01));drag=[e.clientX,e.clientY];cam3()};
+  c.onpointerup=()=>drag=null;
+  c.onwheel=e=>{e.preventDefault();three.dist*=e.deltaY>0?1.1:.9;cam3()};
+  c.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch)three.dist*=pinch/d;pinch=d;cam3();drag=null}},{passive:true});
+  c.addEventListener('touchend',()=>pinch=0);
+  build3d();}
+function cam3(){const t=three,c=t.center||[0,0];t.cam.position.set(c[0]+t.dist*Math.cos(t.rx)*Math.sin(t.ry),t.dist*Math.sin(t.rx),c[1]+t.dist*Math.cos(t.rx)*Math.cos(t.ry));t.cam.lookAt(c[0],0,c[1]);t.ren.render(t.sc,t.cam)}
+function build3d(){const t=three,r=R(),p=pts(r.walls),H=r.height||2.5,T=.12;
+  while(t.g.children.length)t.g.remove(t.g.children[0]);
+  const wallM=new THREE.MeshLambertMaterial({color:0xdfe6ee}),floorM=new THREE.MeshLambertMaterial({color:0x8fb3d1,side:THREE.DoubleSide});
+  r.walls.forEach((w,i)=>{if(!w.l)return;const a=p[i],b=p[i+1];const m=new THREE.Mesh(new THREE.BoxGeometry(w.l+T,H,T),wallM);
+    m.position.set((a[0]+b[0])/2,H/2,(a[1]+b[1])/2);m.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);t.g.add(m);
+    const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x005691}));e.position.copy(m.position);e.rotation.copy(m.rotation);t.g.add(e)});
+  const sh=new THREE.Shape(p.slice(0,-1).map(q=>new THREE.Vector2(q[0],-q[1])));const f=new THREE.Mesh(new THREE.ShapeGeometry(sh),floorM);f.rotation.x=-Math.PI/2;t.g.add(f);
+  const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);t.center=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];
+  t.dist=Math.max(4,Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))*1.8);cam3()}
+$('tab3d').onclick=()=>{$('plan').style.display='none';$('view3d').style.display='';$('tab3d').className='';$('tab2d').className='sec';if(!three){if(window.THREE)init3d();else alert('3D-Bibliothek nicht geladen')}else build3d()};
+$('tab2d').onclick=()=>{$('plan').style.display='';$('view3d').style.display='none';$('tab2d').className='';$('tab3d').className='sec'};
+// ---------- Export ----------
+function dl(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click()}
+$('btnSvg').onclick=()=>dl(R().name+'.svg',svgString(pts(R().walls)),'image/svg+xml');
+$('btnJson').onclick=()=>dl('openmeasure.json',JSON.stringify(rooms,null,2),'application/json');
+$('btnCsv').onclick=()=>dl('openmeasure.csv','Raum;Wand;Laenge_m;Winkel;Hoehe_m\n'+rooms.flatMap(r=>r.walls.map((w,i)=>`${r.name};${i+1};${w.l};${w.a};${r.height}`)).join('\n'),'text/csv');
+$('fileIn').onchange=async e=>{try{rooms=JSON.parse(await e.target.files[0].text());cur=0;render()}catch(x){alert('Ungültige Datei')}};
+render();
+</script>
+</body>
+</html>
