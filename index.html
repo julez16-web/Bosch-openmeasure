@@ -32,7 +32,7 @@ tr.active{outline:2px solid var(--acc);outline-offset:-2px}
 <header>
   <h1>OpenMeasure · GLM 50C</h1>
   <span id="status">nicht verbunden</span>
-  <button id="btnConnect">Laser verbinden</button>
+  <button id="btnConnect">Laser verbinden</button><button class="sec" id="btnAll" style="color:#fff;border-color:#fff">alle Geräte</button>
 </header>
 <main>
 <section>
@@ -71,10 +71,12 @@ const SVC='02a6c0d0-0451-4000-b000-fb3210111989', CHR='02a6c0d1-0451-4000-b000-f
 const AUTOSYNC=new Uint8Array([0xC0,0x55,0x02,0x01,0x00,0x1A]);
 let chr=null;
 const $=id=>document.getElementById(id);
-$('btnConnect').onclick=async()=>{
+$('btnConnect').onclick=()=>connect(false);
+$('btnAll').onclick=()=>connect(true);
+async function connect(all){
   if(!navigator.bluetooth){alert('Web Bluetooth fehlt. iPhone: App „Bluefy“ nutzen. Android/PC: Chrome oder Edge.');return}
   try{
-    const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Bosch'},{namePrefix:'GLM'},{services:[SVC]}],optionalServices:[SVC]});
+    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[SVC]}:{filters:[{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'BOSCH'},{services:[SVC]}],optionalServices:[SVC]});
     $('status').textContent='verbinde…';
     dev.addEventListener('gattserverdisconnected',()=>{$('status').textContent='getrennt';chr=null});
     const srv=await dev.gatt.connect();
@@ -84,7 +86,7 @@ $('btnConnect').onclick=async()=>{
     await chr.writeValue(AUTOSYNC);
     $('status').textContent='✓ '+(dev.name||'GLM');
   }catch(e){$('status').textContent='Fehler: '+e.message}
-};
+}
 function parse(b){
   // Messpaket: C0 55 10 06 ... Distanz als float32 LE ab Byte 7 (Meter)
   if(b.length>=11&&b[0]===0xC0&&b[1]===0x55&&b[2]===0x10){
