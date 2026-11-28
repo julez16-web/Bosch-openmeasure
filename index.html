@@ -76,11 +76,14 @@ $('btnAll').onclick=()=>connect(true);
 async function connect(all){
   if(!navigator.bluetooth){alert('Web Bluetooth fehlt. iPhone: App „Bluefy“ nutzen. Android/PC: Chrome oder Edge.');return}
   try{
-    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[SVC]}:{filters:[{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'BOSCH'},{services:[SVC]}],optionalServices:[SVC]});
+    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[SVC]}:{filters:[{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'BOSCH'},{namePrefix:'AD '},{services:[SVC]}],optionalServices:[SVC]});
     $('status').textContent='verbinde…';
     dev.addEventListener('gattserverdisconnected',()=>{$('status').textContent='getrennt';chr=null});
     const srv=await dev.gatt.connect();
-    chr=await (await srv.getPrimaryService(SVC)).getCharacteristic(CHR);
+    let svc;try{svc=await srv.getPrimaryService(SVC)}catch(e){
+      let list='';try{list=(await srv.getPrimaryServices()).map(x=>x.uuid).join(', ')}catch(_){}
+      throw new Error('Bosch-Dienst nicht gefunden. Gefundene Dienste: '+(list||'keine sichtbar'))}
+    chr=await svc.getCharacteristic(CHR);
     chr.addEventListener('characteristicvaluechanged',e=>parse(new Uint8Array(e.target.value.buffer)));
     await chr.startNotifications();
     await chr.writeValue(AUTOSYNC);
