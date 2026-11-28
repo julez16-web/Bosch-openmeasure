@@ -5,175 +5,278 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>OpenMeasure</title>
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--fg:#1b2430;--muted:#66717f;--acc:#005691;--acc2:#e20015;--line:#d5dbe2}
-@media (prefers-color-scheme:dark){:root{--bg:#11151a;--card:#1b2129;--fg:#e8edf2;--muted:#93a0ae;--acc:#4ea3e0;--acc2:#ff5a68;--line:#2c3540}}
+:root{--bg:#f4f6f8;--card:#fff;--fg:#1b2430;--muted:#66717f;--acc:#005691;--acc2:#e20015;--line:#d5dbe2;--hi:#ffd54a}
+@media (prefers-color-scheme:dark){:root{--bg:#11151a;--card:#1b2129;--fg:#e8edf2;--muted:#93a0ae;--acc:#4ea3e0;--acc2:#ff5a68;--line:#2c3540;--hi:#e0b020}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,sans-serif}
-header{background:var(--acc);color:#fff;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-header h1{font-size:18px;margin:0;flex:1}
-main{max-width:1100px;margin:auto;padding:12px 16px;display:grid;gap:12px;grid-template-columns:1fr}
-@media(min-width:900px){main{grid-template-columns:380px 1fr}}
+header{background:var(--acc);color:#fff;padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0;flex:1}
+#hdrVal{font-weight:700;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:12px 16px;display:grid;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
 .card h2{font-size:15px;margin:0 0 8px}
-button{font:inherit;border:0;border-radius:8px;padding:8px 12px;background:var(--acc);color:#fff;cursor:pointer}
-button.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button,.btn{font:inherit;border:0;border-radius:8px;padding:8px 12px;background:var(--acc);color:#fff;cursor:pointer;display:inline-block}
+button.sec,.btn.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+header button.sec{color:#fff;border-color:#fff}
 button.del{background:transparent;color:var(--acc2);padding:4px 8px}
-input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:100%}
-.row{display:flex;gap:8px;align-items:center;margin:6px 0}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:100%;min-width:0}
+input.m.act{outline:3px solid var(--hi);outline-offset:-1px}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.row>label{min-width:110px}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid4 label{font-size:12px;color:var(--muted)}
 .big{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums}
 .muted{color:var(--muted);font-size:13px}
-table{width:100%;border-collapse:collapse}td,th{padding:4px;border-bottom:1px solid var(--line);text-align:left}
-tr.active{outline:2px solid var(--acc);outline-offset:-2px}
-#plan,#view3d{width:100%;height:360px;border:1px solid var(--line);border-radius:8px;background:var(--bg);touch-action:none}
-.tabs button{margin-right:4px}
-#status{font-size:13px}
+table{width:100%;border-collapse:collapse}td,th{padding:4px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.view{width:100%;min-height:320px;border:1px solid var(--line);border-radius:8px;background:var(--bg);touch-action:none;margin-top:8px;display:block}
+#view3d{height:360px}
+#photoCv{width:100%;height:auto;touch-action:none;border-radius:8px;background:#000;display:block}
+.thumbs{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
+.thumbs img{height:60px;border-radius:6px;border:2px solid transparent;cursor:pointer}
+.thumbs img.sel{border-color:var(--acc)}
+details summary{cursor:pointer;font-weight:600}
+.chip{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
 </style>
 </head>
 <body>
 <header>
-  <h1>OpenMeasure · GLM 50C</h1>
+  <h1>OpenMeasure · AD 50C</h1>
+  <span id="hdrVal">–</span>
   <span id="status">nicht verbunden</span>
-  <button id="btnConnect">Laser verbinden</button><button class="sec" id="btnAll" style="color:#fff;border-color:#fff">alle Geräte</button>
+  <button id="btnConnect">Laser verbinden</button>
+  <button class="sec" id="btnAll">alle Geräte</button>
 </header>
 <main>
-<section>
-  <div class="card">
-    <h2>Letzter Messwert</h2>
-    <div class="big" id="last">– m</div>
-    <div class="muted">Messung am Gerät auslösen – der Wert landet automatisch im markierten Feld.</div>
-    <div class="row"><input id="manual" type="number" step="0.001" placeholder="oder manuell (m)"><button id="btnManual">übernehmen</button></div>
+
+<div class="card">
+  <h2>Letzter Messwert</h2>
+  <div class="big" id="last">– m</div>
+  <div class="muted" id="targetInfo">Ein Feld antippen (gelb markiert) – die nächste Messung landet dort.</div>
+  <div class="row"><input id="manual" type="number" step="0.001" placeholder="oder manuell (m)" style="flex:1"><button id="btnManual">übernehmen</button></div>
+</div>
+
+<div class="card">
+  <h2>Raum</h2>
+  <div class="row"><select id="roomSel" style="flex:1"></select><button class="sec" id="btnNewRoom">+ Raum</button><button class="del" id="btnDelRoom">Raum löschen</button></div>
+  <div class="row"><input id="roomName" placeholder="Name (z. B. Küche)"></div>
+  <div class="row"><label>Raumhöhe (m)</label><input id="height" class="m" data-key="h" type="number" step="0.001" style="flex:1"></div>
+  <table><thead><tr><th>#</th><th>Wand (m)</th><th>Knick °</th><th></th></tr></thead><tbody id="walls"></tbody></table>
+  <div class="row"><button class="sec" id="btnAddWall">+ Wand</button><button class="sec" id="btnClose">Raum schließen</button></div>
+  <div class="muted" id="stats"></div>
+</div>
+
+<div class="card">
+  <h2>Anschlüsse &amp; Objekte</h2>
+  <div class="muted">Z. B. Steckdosen, Wasser, Abfluss, Fenster. Abstand wird von der <b>linken Ecke</b> der Wand gemessen (Blick auf die Wand), Höhe vom <b>Boden</b>.</div>
+  <div class="row"><label>Wand</label><select id="oWall" style="flex:1"></select></div>
+  <div class="row"><label>Art</label><select id="oType" style="flex:1"></select></div>
+  <div class="grid4">
+    <div><label>Abstand v. links (m)</label><input class="m" data-key="o:x" id="oX" type="number" step="0.001"></div>
+    <div><label>Höhe ü. Boden (m)</label><input class="m" data-key="o:y" id="oY" type="number" step="0.001"></div>
+    <div><label>Breite (m, optional)</label><input class="m" data-key="o:w" id="oW" type="number" step="0.001"></div>
+    <div><label>Höhe Objekt (m, optional)</label><input class="m" data-key="o:h" id="oH" type="number" step="0.001"></div>
   </div>
-  <div class="card" style="margin-top:12px">
-    <h2>Raum</h2>
-    <div class="row"><select id="roomSel"></select><button class="sec" id="btnNewRoom">+ Raum</button></div>
-    <div class="row"><input id="roomName" placeholder="Name"></div>
-    <div class="row"><label style="width:120px">Raumhöhe</label><input id="height" type="number" step="0.01"></div>
-    <table><thead><tr><th>#</th><th>Wand (m)</th><th>Knick</th><th></th></tr></thead><tbody id="walls"></tbody></table>
-    <div class="row"><button class="sec" id="btnAddWall">+ Wand</button><button class="sec" id="btnClose">Raum schließen</button></div>
-    <div class="muted" id="stats"></div>
+  <div class="row"><input id="oNote" placeholder="Notiz (z. B. 3-fach, 16 A)" style="flex:1"><button id="btnAddObj">+ hinzufügen</button></div>
+  <table><thead><tr><th>Art</th><th>Wand</th><th>links</th><th>Höhe</th><th>B×H</th><th></th></tr></thead><tbody id="objs"></tbody></table>
+</div>
+
+<div class="card">
+  <div class="tabs">
+    <button id="tab2d">Grundriss</button>
+    <button class="sec" id="tabWall">Wandansicht</button>
+    <button class="sec" id="tab3d">3D</button>
+    <button class="sec" id="tabPhoto">Foto</button>
   </div>
-  <div class="card" style="margin-top:12px">
-    <h2>Bluetooth-Protokoll</h2>
-    <pre id="log" style="white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;margin:0"></pre>
+  <div id="pane2d"><svg id="plan" class="view"></svg></div>
+  <div id="paneWall" style="display:none">
+    <div class="row"><label>Wand</label><select id="wvSel" style="flex:1"></select></div>
+    <svg id="wallView" class="view"></svg>
   </div>
-  <div class="card" style="margin-top:12px">
-    <h2>Export</h2>
-    <div class="row"><button class="sec" id="btnSvg">SVG</button><button class="sec" id="btnJson">JSON</button><button class="sec" id="btnCsv">CSV</button></div>
-    <div class="row"><label class="sec" style="cursor:pointer">JSON laden <input type="file" id="fileIn" accept=".json" hidden></label></div>
+  <div id="pane3d" style="display:none"><div id="view3d" class="view"></div><div class="muted">Ziehen = drehen, Pinch/Mausrad = zoomen.</div></div>
+  <div id="panePhoto" style="display:none">
+    <div class="row">
+      <label class="btn">📷 Foto aufnehmen<input type="file" id="photoIn" accept="image/*" capture="environment" hidden></label>
+      <label class="btn sec">aus Galerie<input type="file" id="photoIn2" accept="image/*" hidden></label>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <canvas id="photoCv" style="display:none"></canvas>
+    <div id="photoTools" style="display:none">
+      <div class="muted">Zwei Punkte auf dem Foto antippen → Maßpfeil. Wert = letzte Messung (oder nachträglich messen, solange der Pfeil gelb ist).</div>
+      <div class="row">
+        <button class="sec" id="pUndo">↶ letzten Pfeil löschen</button>
+        <button class="sec" id="pText">+ Text</button>
+        <button class="sec" id="pShare">Teilen / Speichern</button>
+        <button class="del" id="pDel">Foto löschen</button>
+      </div>
+    </div>
   </div>
-</section>
-<section class="card">
-  <div class="tabs"><button id="tab2d">2D-Skizze</button><button class="sec" id="tab3d">3D</button></div>
-  <svg id="plan" style="margin-top:8px"></svg>
-  <div id="view3d" style="display:none;margin-top:8px"></div>
-  <div class="muted" style="margin-top:6px">Wände werden im Uhrzeigersinn aneinandergereiht; „Knick“ = Drehwinkel zur nächsten Wand (90° = rechter Winkel). 3D: ziehen zum Drehen, Mausrad/Pinch zum Zoomen.</div>
-</section>
+</div>
+
+<div class="card">
+  <h2>Export</h2>
+  <div class="row"><button class="sec" id="btnSvg">Grundriss SVG</button><button class="sec" id="btnCsv">CSV (Excel)</button><button class="sec" id="btnJson">Sicherung JSON</button>
+  <label class="btn sec">Sicherung laden<input type="file" id="fileIn" accept=".json,application/json" hidden></label></div>
+  <div class="muted">Fotos liegen nur auf diesem Gerät (Browser-Speicher). Wichtige Fotos über „Teilen / Speichern“ sichern.</div>
+</div>
+
+<details class="card"><summary>Bluetooth-Protokoll</summary>
+  <pre id="log" style="white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;margin:8px 0 0"></pre>
+</details>
 </main>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ---------- Bosch GLM BLE-Protokoll (reverse-engineered, GLM 50C/100C) ----------
-const SVC='02a6c0d0-0451-4000-b000-fb3210111989', CHR='02a6c0d1-0451-4000-b000-fb3210111989';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f2=v=>v||v===0?(+v).toFixed(2):'';
+// ================= Bluetooth (Bosch GLM / AD 50C) =================
+const SVC='02a6c0d0-0451-4000-b000-fb3210111989', SVC2='0000fde8-0000-1000-8000-00805f9b34fb';
 const AUTOSYNC=new Uint8Array([0xC0,0x55,0x02,0x01,0x00,0x1A]);
 let chr=null;
-const $=id=>document.getElementById(id);
-$('btnConnect').onclick=()=>connect(false);
-$('btnAll').onclick=()=>connect(true);
 function log(t){$('log').textContent+=t+'\n';$('log').scrollTop=1e9}
 const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' ');
-const SVC2='0000fde8-0000-1000-8000-00805f9b34fb';
-const EXTRA=[SVC2,'0000180a-0000-1000-8000-00805f9b34fb','0000180f-0000-1000-8000-00805f9b34fb'];
+$('btnConnect').onclick=()=>connect(false);
+$('btnAll').onclick=()=>connect(true);
 async function connect(all){
   if(!navigator.bluetooth){alert('Web Bluetooth fehlt. iPhone: App „Bluefy“ nutzen.');return}
   let step='Gerät wählen';
   try{
-    const opt=[SVC,...EXTRA];
+    const opt=[SVC,SVC2,'0000180a-0000-1000-8000-00805f9b34fb'];
     const req=o=>navigator.bluetooth.requestDevice(o);
-    let dev;try{dev=await req(all?{acceptAllDevices:true,optionalServices:opt}:{filters:[{namePrefix:'AD '},{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'BOSCH'},{services:[SVC]}],optionalServices:opt})}
-    catch(e){if(e&&e.name==='NotFoundError'&&/cancel/i.test(e.message||''))throw e;log('Versuch 1: '+(e&&(e.name+': '+e.message)));dev=await req({acceptAllDevices:true,optionalServices:[SVC,SVC2]})}
+    let dev;
+    if(all)dev=await req({acceptAllDevices:true,optionalServices:opt});
+    else try{dev=await req({filters:[{namePrefix:'AD '},{namePrefix:'Bosch'},{namePrefix:'GLM'}],optionalServices:opt})}
+      catch(e){if(e&&/cancel/i.test(e.message||''))throw e;dev=await req({acceptAllDevices:true,optionalServices:opt})}
     log('Gerät: '+dev.name);$('status').textContent='verbinde…';
     dev.addEventListener('gattserverdisconnected',()=>{$('status').textContent='getrennt';log('getrennt');chr=null});
-    step='GATT verbinden';const srv=await dev.gatt.connect();log('GATT verbunden');
-    step='Dienste lesen';let svcs=[];try{svcs=await srv.getPrimaryServices()}catch(e){log('Dienstliste: '+(e&&e.message||e))}
-    for(const sv of svcs){log('Dienst '+sv.uuid);try{for(const c of await sv.getCharacteristics()){const p=c.properties;log('  Merkmal '+c.uuid+' ['+['read','write','writeWithoutResponse','notify','indicate'].filter(k=>p[k]).join(',')+']')}}catch(e){log('  ?'+(e&&e.message||e))}}
+    step='GATT verbinden';const srv=await dev.gatt.connect();
     step='Bosch-Dienst';let svc=null;
-    for(const u of [SVC,SVC2]){try{svc=await srv.getPrimaryService(u);log('nutze Dienst '+u);break}catch(_){}}
+    for(const u of [SVC2,SVC]){try{svc=await srv.getPrimaryService(u);log('Dienst '+u);break}catch(_){}}
     if(!svc)throw new Error('kein Bosch-Dienst');
     step='Bosch-Merkmal';const cs=await svc.getCharacteristics();
-    chr=cs.find(c=>c.properties.notify||c.properties.indicate)||cs[0];log('nutze Merkmal '+chr.uuid);
+    chr=cs.find(c=>c.properties.notify||c.properties.indicate)||cs[0];
     chr.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);log('← '+hex(b));parse(b)});
     step='Benachrichtigungen';await chr.startNotifications();
-    step='Auto-Sync senden';try{if(chr.properties.writeWithoutResponse&&chr.writeValueWithoutResponse)await chr.writeValueWithoutResponse(AUTOSYNC);else await chr.writeValue(AUTOSYNC)}catch(e){log('Auto-Sync nicht gesendet: '+(e&&e.message))}log('→ '+hex(AUTOSYNC));
-    $('status').textContent='✓ '+(dev.name||'Laser');log('bereit – jetzt messen');
-  }catch(e){const m=(e&&(e.name+': '+e.message))||String(e);$('status').textContent='Fehler bei '+step;log('FEHLER bei „'+step+'“: '+m)}
+    step='Auto-Sync';try{if(chr.properties.writeWithoutResponse&&chr.writeValueWithoutResponse)await chr.writeValueWithoutResponse(AUTOSYNC);else await chr.writeValue(AUTOSYNC)}catch(e){log('Auto-Sync: '+(e&&e.message))}
+    $('status').textContent='✓ '+(dev.name||'Laser');log('bereit');
+  }catch(e){$('status').textContent='Fehler bei '+step;log('FEHLER bei „'+step+'“: '+((e&&(e.name+': '+e.message))||e))}
 }
+let lastPkt={v:null,t:0};
 function parse(b){
-  for(let i=0;i+11<=b.length;i++)if(b[i]===0xC0&&b[i+1]===0x55&&b[i+2]===0x10){const m=new DataView(b.buffer,b.byteOffset).getFloat32(i+7,true);if(m>0&&m<300){take(m);return}}
-  const dv=new DataView(b.buffer,b.byteOffset,b.byteLength),c=[];for(let i=0;i+4<=b.length;i++){const f=dv.getFloat32(i,true);if(f>0.05&&f<100)c.push(i+':'+f.toFixed(3))}
-  if(c.length)log('  mögliche Werte: '+c.join('  '));
-  return;
-  // Messpaket: C0 55 10 06 ... Distanz als float32 LE ab Byte 7 (Meter)
-  if(b.length>=11&&b[0]===0xC0&&b[1]===0x55&&b[2]===0x10){
-    const m=new DataView(b.buffer,b.byteOffset).getFloat32(7,true);
-    if(m>0&&m<300)take(m);
-  }
+  for(let i=0;i+11<=b.length;i++)if(b[i]===0xC0&&b[i+1]===0x55&&b[i+2]===0x10){
+    const m=new DataView(b.buffer,b.byteOffset,b.byteLength).getFloat32(i+7,true);
+    if(m>0&&m<300){const now=Date.now();if(Math.abs(m-lastPkt.v)<1e-6&&now-lastPkt.t<1500)return;lastPkt={v:m,t:now};take(m)}
+    return}
 }
-// ---------- Datenmodell ----------
-let rooms=load()||[newRoom('Raum 1')], cur=0, target={k:'wall',i:0};
-function newRoom(n){return{name:n,height:2.5,walls:[{l:0,a:90},{l:0,a:90},{l:0,a:90},{l:0,a:90}]}}
+// ================= Daten =================
+const TYPES={
+  steckdose:{n:'Steckdose',c:'#e6a100'},schalter:{n:'Schalter',c:'#c27c00'},herd:{n:'Herdanschluss',c:'#d14000'},
+  wk:{n:'Wasser kalt',c:'#1e88e5'},ww:{n:'Wasser warm',c:'#e53935'},abfluss:{n:'Abfluss',c:'#6d4c41'},
+  gas:{n:'Gas',c:'#fdd835'},lampe:{n:'Lampe/Auslass',c:'#8e24aa'},netz:{n:'LAN/TV',c:'#00897b'},
+  fenster:{n:'Fenster',c:'#4fc3f7',area:1},tuer:{n:'Tür',c:'#8d6e63',area:1},heizung:{n:'Heizung',c:'#ef6c00',area:1},
+  sonst:{n:'Sonstiges',c:'#757575'}};
+$('oType').innerHTML=Object.entries(TYPES).map(([k,t])=>`<option value=${k}>${t.n}</option>`).join('');
+function newRoom(n){return{name:n,height:2.5,walls:[{l:0,a:90},{l:0,a:90},{l:0,a:90},{l:0,a:90}],objs:[],photos:[]}}
 function load(){try{return JSON.parse(localStorage.getItem('om_rooms'))}catch(e){return null}}
 function save(){try{localStorage.setItem('om_rooms',JSON.stringify(rooms))}catch(e){}}
-const R=()=>rooms[cur];
+let rooms=load()||[newRoom('Raum 1')];rooms.forEach(r=>{r.objs=r.objs||[];r.photos=r.photos||[]});
+let cur=0;const R=()=>rooms[cur];
+// ================= Mess-Ziel =================
+let active='w:0';
+function keys(){const r=R();return[...r.walls.map((_,i)=>'w:'+i),'h']}
+function setActive(k){active=k;document.querySelectorAll('input.m').forEach(e=>e.classList.toggle('act',e.dataset.key===k));
+  const el=document.querySelector(`input.m[data-key="${k}"]`);
+  $('targetInfo').textContent=k==='photo'?'Nächste Messung → gelber Pfeil im Foto':el?'Nächste Messung → gelbes Feld':'Kein Ziel – Feld antippen, um zu messen.'}
+document.addEventListener('focusin',e=>{if(e.target.matches('input.m'))setActive(e.target.dataset.key)});
+function nextKey(k){
+  if(k.startsWith('w:')){const ks=keys(),r=R();for(let i=ks.indexOf(k)+1;i<ks.length;i++){if(ks[i]==='h')return'h';if(!r.walls[+ks[i].slice(2)].l)return ks[i]}return null}
+  const seq=['o:x','o:y','o:w','o:h'];if(seq.includes(k)){const n=seq[seq.indexOf(k)+1];if(!n)return null;if((n==='o:w'||n==='o:h')&&!TYPES[$('oType').value].area)return null;return n}
+  return null}
 function take(m){
-  $('last').textContent=m.toFixed(3)+' m';
-  const r=R();
-  if(target.k==='h'){r.height=+m.toFixed(3);target={k:'wall',i:r.walls.findIndex(w=>!w.l)}}
-  else{
-    if(target.i<0||target.i>=r.walls.length){r.walls.push({l:0,a:90});target.i=r.walls.length-1}
-    r.walls[target.i].l=+m.toFixed(3);
-    target.i=r.walls.findIndex(w=>!w.l); if(target.i<0)target={k:'h'};
-  }
-  render();
+  m=+m.toFixed(3);$('last').textContent=m.toFixed(3)+' m';$('hdrVal').textContent=m.toFixed(3)+' m';lastVal=m;
+  if(navigator.vibrate)navigator.vibrate(30);
+  if(active==='photo'&&pendingMark){pendingMark.v=m;pendingMark=null;active=null;drawPhoto();savePhotoMarks();setActive(null);return}
+  const el=document.querySelector(`input.m[data-key="${active}"]`);
+  if(!el){setActive(null);return}
+  el.value=m;el.dispatchEvent(new Event('change'));
+  setActive(nextKey(active));
 }
-$('btnManual').onclick=()=>{const v=parseFloat($('manual').value);if(v>0){take(v);$('manual').value=''}};
-$('btnAddWall').onclick=()=>{R().walls.push({l:0,a:90});target={k:'wall',i:R().walls.length-1};render()};
-$('btnNewRoom').onclick=()=>{rooms.push(newRoom('Raum '+(rooms.length+1)));cur=rooms.length-1;target={k:'wall',i:0};render()};
-$('roomSel').onchange=e=>{cur=+e.target.value;render()};
+let lastVal=null;
+$('btnManual').onclick=()=>{const v=parseFloat($('manual').value.replace(',','.'));if(v>0){take(v);$('manual').value=''}};
+// ================= Raum UI =================
+$('btnAddWall').onclick=()=>{R().walls.push({l:0,a:90});render();setActive('w:'+(R().walls.length-1))};
+$('btnNewRoom').onclick=()=>{rooms.push(newRoom('Raum '+(rooms.length+1)));cur=rooms.length-1;render();setActive('w:0')};
+$('btnDelRoom').onclick=()=>{if(rooms.length<2||!confirm('Raum „'+R().name+'“ löschen?'))return;rooms.splice(cur,1);cur=0;render()};
+$('roomSel').onchange=e=>{cur=+e.target.value;render();setActive('w:0')};
 $('roomName').oninput=e=>{R().name=e.target.value;save();renderSel()};
 $('height').onchange=e=>{R().height=+e.target.value;render()};
-$('height').onfocus=()=>{target={k:'h'};markRows()};
-$('btnClose').onclick=()=>{ // letzte Wand so setzen, dass Polygon schließt
-  const r=R(),p=pts(r.walls.slice(0,-1)),a=p[p.length-1],b=p[0];
-  const L=Math.hypot(b[0]-a[0],b[1]-a[1]);r.walls[r.walls.length-1].l=+L.toFixed(3);render();
-};
-// ---------- Geometrie ----------
+$('btnClose').onclick=()=>{const r=R(),p=pts(r.walls.slice(0,-1)),a=p[p.length-1];r.walls[r.walls.length-1].l=+Math.hypot(a[0],a[1]).toFixed(3);render()};
 function pts(walls){let x=0,y=0,d=0;const p=[[0,0]];for(const w of walls){x+=w.l*Math.cos(d);y+=w.l*Math.sin(d);p.push([x,y]);d+=(w.a||0)*Math.PI/180}return p}
 function area(p){let s=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2}
-// ---------- UI ----------
-function renderSel(){$('roomSel').innerHTML=rooms.map((r,i)=>`<option value=${i} ${i===cur?'selected':''}>${r.name}</option>`).join('')}
-function markRows(){[...$('walls').children].forEach((tr,i)=>tr.classList.toggle('active',target.k==='wall'&&target.i===i));$('height').style.outline=target.k==='h'?'2px solid var(--acc)':''}
+function renderSel(){$('roomSel').innerHTML=rooms.map((r,i)=>`<option value=${i} ${i===cur?'selected':''}>${esc(r.name)}</option>`).join('')}
 function render(){
   save();renderSel();const r=R();$('roomName').value=r.name;$('height').value=r.height;
-  $('walls').innerHTML=r.walls.map((w,i)=>`<tr data-i=${i}><td>${i+1}</td><td><input type=number step=0.001 value=${w.l||''} data-f=l></td><td><input type=number step=1 value=${w.a} data-f=a style="width:70px"></td><td><button class=del>✕</button></td></tr>`).join('');
-  [...$('walls').children].forEach(tr=>{const i=+tr.dataset.i;
-    tr.querySelectorAll('input').forEach(inp=>{inp.onfocus=()=>{target={k:'wall',i};markRows()};inp.onchange=()=>{r.walls[i][inp.dataset.f]=+inp.value;render()}});
-    tr.querySelector('.del').onclick=()=>{r.walls.splice(i,1);render()}});
-  markRows();
-  const p=pts(r.walls),gap=Math.hypot(p.at(-1)[0],p.at(-1)[1]),poly=p.slice(0,-1);
-  const A=area(poly),U=r.walls.reduce((s,w)=>s+w.l,0);
+  $('walls').innerHTML=r.walls.map((w,i)=>`<tr><td>${i+1}</td><td><input class=m data-key="w:${i}" type=number step=0.001 value="${w.l||''}" data-i=${i} data-f=l></td><td><input type=number step=1 value="${w.a}" data-i=${i} data-f=a style="width:70px"></td><td><button class=del data-del=${i}>✕</button></td></tr>`).join('');
+  $('walls').querySelectorAll('input').forEach(inp=>inp.onchange=()=>{r.walls[+inp.dataset.i][inp.dataset.f]=+inp.value||0;render()});
+  $('walls').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del;r.walls.splice(i,1);r.objs=r.objs.filter(o=>o.wall!==i).map(o=>({...o,wall:o.wall>i?o.wall-1:o.wall}));render()});
+  const wallOpts=r.walls.map((w,i)=>`<option value=${i}>Wand ${i+1}${w.l?' ('+w.l.toFixed(2)+' m)':''}</option>`).join('');
+  const ov=$('oWall').value,wv=$('wvSel').value;$('oWall').innerHTML=wallOpts;$('wvSel').innerHTML=wallOpts;
+  if(ov&&+ov<r.walls.length)$('oWall').value=ov;if(wv&&+wv<r.walls.length)$('wvSel').value=wv;
+  const p=pts(r.walls),gap=Math.hypot(p.at(-1)[0],p.at(-1)[1]),A=area(p.slice(0,-1)),U=r.walls.reduce((s,w)=>s+w.l,0);
   $('stats').textContent=`Fläche ${A.toFixed(2)} m² · Umfang ${U.toFixed(2)} m · Volumen ${(A*r.height).toFixed(2)} m³ · Wandfläche ${(U*r.height).toFixed(2)} m²`+(gap>0.02?` · ⚠ Raum offen (${gap.toFixed(2)} m)`:'');
-  draw2d(p);if(three)build3d();
+  renderObjs();draw2d();drawWall();if(three&&$('pane3d').style.display!=='none')build3d();renderThumbs();setActive(active);
 }
-function svgString(p,labels=true){
-  const r=R(),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
-  const minX=Math.min(...xs),minY=Math.min(...ys),w=Math.max(...xs)-minX||1,h=Math.max(...ys)-minY||1,pad=Math.max(w,h)*.15;
-  const fs=Math.max(w,h)*.04;let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX-pad} ${minY-pad} ${w+2*pad} ${h+2*pad}">`;
+// ================= Objekte =================
+$('oWall').onchange=()=>{$('wvSel').value=$('oWall').value;drawWall()};
+$('btnAddObj').onclick=()=>{
+  const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?null:v};
+  const o={wall:+$('oWall').value,type:$('oType').value,x:num('oX'),y:num('oY'),w:num('oW'),h:num('oH'),note:$('oNote').value};
+  if(o.x===null&&o.y===null){alert('Mindestens Abstand oder Höhe angeben');return}
+  R().objs.push(o);['oX','oY','oW','oH','oNote'].forEach(id=>$(id).value='');
+  $('wvSel').value=o.wall;render();setActive('o:x');
+};
+function renderObjs(){const r=R();
+  $('objs').innerHTML=r.objs.map((o,i)=>`<tr><td><span class=chip style="background:${TYPES[o.type].c}"></span>${TYPES[o.type].n}${o.note?'<br><span class=muted>'+esc(o.note)+'</span>':''}</td><td>${o.wall+1}</td><td>${f2(o.x)}</td><td>${f2(o.y)}</td><td>${o.w?f2(o.w)+'×'+f2(o.h):''}</td><td><button class=del data-od=${i}>✕</button></td></tr>`).join('')||'<tr><td colspan=6 class=muted>noch keine</td></tr>';
+  $('objs').querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>{r.objs.splice(+b.dataset.od,1);render()});
+}
+// ================= 2D Grundriss =================
+function planSvg(){
+  const r=R(),p=pts(r.walls),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
+  const minX=Math.min(...xs),minY=Math.min(...ys),w=Math.max(...xs)-minX||1,h=Math.max(...ys)-minY||1,pad=Math.max(w,h)*.18,fs=Math.max(w,h)*.04;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX-pad} ${minY-pad} ${w+2*pad} ${h+2*pad}">`;
   s+=`<polygon points="${p.map(q=>q.join(',')).join(' ')}" fill="rgba(0,86,145,.12)" stroke="#005691" stroke-width="${fs*.25}" stroke-linejoin="round"/>`;
-  r.walls.forEach((wl,i)=>{const a=p[i],b=p[i+1];if(!wl.l)return;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
-    const nx=-Math.sin(ang)*fs*1.1,ny=Math.cos(ang)*fs*1.1;let deg=ang*180/Math.PI;if(deg>90||deg<-90)deg+=180;
-    s+=`<text x="${mx-nx}" y="${my-ny}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" fill="#888" transform="rotate(${deg} ${mx-nx} ${my-ny})" font-family="sans-serif">${wl.l.toFixed(2)}</text>`});
+  r.walls.forEach((wl,i)=>{const a=p[i],b=p[i+1];if(!wl.l)return;const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),ux=Math.cos(ang),uy=Math.sin(ang),nx=-uy,ny=ux;
+    const mx=(a[0]+b[0])/2-nx*fs*1.2,my=(a[1]+b[1])/2-ny*fs*1.2;let deg=ang*180/Math.PI;if(deg>90||deg<-90)deg+=180;
+    s+=`<text x="${mx}" y="${my}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" fill="#888" transform="rotate(${deg} ${mx} ${my})" font-family="sans-serif">${wl.l.toFixed(2)}</text>`;
+    s+=`<text x="${(a[0]+b[0])/2+nx*fs*1.2}" y="${(a[1]+b[1])/2+ny*fs*1.2}" font-size="${fs*.7}" text-anchor="middle" dominant-baseline="middle" fill="#005691" font-family="sans-serif">W${i+1}</text>`;
+    r.objs.filter(o=>o.wall===i).forEach(o=>{const t=TYPES[o.type],x0=o.x||0;
+      if(t.area&&o.w){const q1=[a[0]+ux*x0,a[1]+uy*x0],q2=[a[0]+ux*(x0+o.w),a[1]+uy*(x0+o.w)];s+=`<line x1="${q1[0]}" y1="${q1[1]}" x2="${q2[0]}" y2="${q2[1]}" stroke="${t.c}" stroke-width="${fs*.5}"/>`}
+      else{const q=[a[0]+ux*x0+nx*fs*.35,a[1]+uy*x0+ny*fs*.35];s+=`<circle cx="${q[0]}" cy="${q[1]}" r="${fs*.3}" fill="${t.c}"/>`}})});
   return s+'</svg>';
 }
-function draw2d(p){$('plan').outerHTML=svgString(p).replace('<svg ','<svg id="plan" style="margin-top:8px;'+($('plan').style.display==='none'?'display:none':'')+'" ');}
-// ---------- 3D ----------
+function draw2d(){$('plan').innerHTML=planSvg().replace(/^<svg[^>]*>|<\/svg>$/g,'');const vb=planSvg().match(/viewBox="([^"]+)"/)[1];$('plan').setAttribute('viewBox',vb)}
+// ================= Wandansicht =================
+function wallSvg(i){
+  const r=R(),w=r.walls[i];if(!w)return'<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+  const L=w.l||1,H=r.height||2.5,pad=.45,fs=.11;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad} ${L+2*pad} ${H+2*pad}" font-family="sans-serif">`;
+  const Y=y=>H-y;
+  s+=`<rect x="0" y="0" width="${L}" height="${H}" fill="rgba(0,86,145,.08)" stroke="#005691" stroke-width=".02"/>`;
+  s+=`<text x="${L/2}" y="${H+.25}" font-size="${fs*1.2}" text-anchor="middle" fill="#888">Wand ${i+1} · ${L.toFixed(2)} m</text>`;
+  s+=`<text x="${-.25}" y="${H/2}" font-size="${fs*1.2}" text-anchor="middle" fill="#888" transform="rotate(-90 ${-.25} ${H/2})">${H.toFixed(2)} m</text>`;
+  r.objs.filter(o=>o.wall===i).forEach(o=>{const t=TYPES[o.type],x=o.x||0,y=o.y||0;
+    if(o.w&&o.h){s+=`<rect x="${x}" y="${Y(y+o.h)}" width="${o.w}" height="${o.h}" fill="${t.c}" fill-opacity=".35" stroke="${t.c}" stroke-width=".015"/>`;
+      s+=`<text x="${x+o.w/2}" y="${Y(y+o.h/2)}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle">${t.n} ${f2(o.w)}×${f2(o.h)}</text>`}
+    else{s+=`<circle cx="${x}" cy="${Y(y)}" r=".05" fill="${t.c}" stroke="#000" stroke-width=".008"/>`;
+      s+=`<line x1="${x}" y1="${Y(y)}" x2="${x}" y2="${H}" stroke="${t.c}" stroke-width=".008" stroke-dasharray=".03 .03"/>`;
+      s+=`<line x1="0" y1="${Y(y)}" x2="${x}" y2="${Y(y)}" stroke="${t.c}" stroke-width=".008" stroke-dasharray=".03 .03"/>`;
+      s+=`<text x="${x+.07}" y="${Y(y)-.07}" font-size="${fs*.85}" fill="${t.c}" stroke="var(--bg,#fff)" stroke-width=".02" paint-order="stroke">${t.n}${o.note?' ('+esc(o.note)+')':''}</text>`;
+      s+=`<text x="${x+.07}" y="${Y(y)+.12}" font-size="${fs*.8}" fill="#888">←${f2(o.x)} ↑${f2(o.y)}</text>`}});
+  return s+'</svg>';
+}
+$('wvSel').onchange=drawWall;
+function drawWall(){const i=+$('wvSel').value||0,s=wallSvg(i);$('wallView').setAttribute('viewBox',(s.match(/viewBox="([^"]+)"/)||[,'0 0 1 1'])[1]);$('wallView').innerHTML=s.replace(/^<svg[^>]*>|<\/svg>$/g,'')}
+// ================= 3D =================
 let three=null;
 function init3d(){const el=$('view3d'),W=el.clientWidth,H=el.clientHeight;
   const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setSize(W,H);ren.setPixelRatio(devicePixelRatio);el.appendChild(ren.domElement);
@@ -182,31 +285,82 @@ function init3d(){const el=$('view3d'),W=el.clientWidth,H=el.clientHeight;
   const g=new THREE.Group();sc.add(g);three={ren,sc,cam,g,rx:.9,ry:.6,dist:10};
   let drag=null,pinch=0;const c=ren.domElement;
   c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
-  c.onpointermove=e=>{if(!drag)return;three.ry+=(e.clientX-drag[0])*.01;three.rx=Math.max(.1,Math.min(1.5,three.rx+(e.clientY-drag[1])*.01));drag=[e.clientX,e.clientY];cam3()};
+  c.onpointermove=e=>{if(!drag)return;three.ry+=(e.clientX-drag[0])*.01;three.rx=Math.max(.05,Math.min(1.5,three.rx+(e.clientY-drag[1])*.01));drag=[e.clientX,e.clientY];cam3()};
   c.onpointerup=()=>drag=null;
   c.onwheel=e=>{e.preventDefault();three.dist*=e.deltaY>0?1.1:.9;cam3()};
   c.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch)three.dist*=pinch/d;pinch=d;cam3();drag=null}},{passive:true});
-  c.addEventListener('touchend',()=>pinch=0);
-  build3d();}
-function cam3(){const t=three,c=t.center||[0,0];t.cam.position.set(c[0]+t.dist*Math.cos(t.rx)*Math.sin(t.ry),t.dist*Math.sin(t.rx),c[1]+t.dist*Math.cos(t.rx)*Math.cos(t.ry));t.cam.lookAt(c[0],0,c[1]);t.ren.render(t.sc,t.cam)}
+  c.addEventListener('touchend',()=>pinch=0);build3d()}
+function cam3(){const t=three,c=t.center;t.cam.position.set(c[0]+t.dist*Math.cos(t.rx)*Math.sin(t.ry),t.dist*Math.sin(t.rx),c[1]+t.dist*Math.cos(t.rx)*Math.cos(t.ry));t.cam.lookAt(c[0],(R().height||2.5)/3,c[1]);t.ren.render(t.sc,t.cam)}
 function build3d(){const t=three,r=R(),p=pts(r.walls),H=r.height||2.5,T=.12;
   while(t.g.children.length)t.g.remove(t.g.children[0]);
-  const wallM=new THREE.MeshLambertMaterial({color:0xdfe6ee}),floorM=new THREE.MeshLambertMaterial({color:0x8fb3d1,side:THREE.DoubleSide});
-  r.walls.forEach((w,i)=>{if(!w.l)return;const a=p[i],b=p[i+1];const m=new THREE.Mesh(new THREE.BoxGeometry(w.l+T,H,T),wallM);
-    m.position.set((a[0]+b[0])/2,H/2,(a[1]+b[1])/2);m.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);t.g.add(m);
-    const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x005691}));e.position.copy(m.position);e.rotation.copy(m.rotation);t.g.add(e)});
+  const wallM=new THREE.MeshLambertMaterial({color:0xdfe6ee,transparent:true,opacity:.85}),floorM=new THREE.MeshLambertMaterial({color:0x8fb3d1,side:THREE.DoubleSide});
+  r.walls.forEach((w,i)=>{if(!w.l)return;const a=p[i],b=p[i+1],ang=Math.atan2(b[1]-a[1],b[0]-a[0]),ux=Math.cos(ang),uy=Math.sin(ang),nx=-uy,ny=ux;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w.l+T,H,T),wallM);m.position.set((a[0]+b[0])/2-nx*T/2,H/2,(a[1]+b[1])/2-ny*T/2);m.rotation.y=-ang;t.g.add(m);
+    const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x005691}));e.position.copy(m.position);e.rotation.copy(m.rotation);t.g.add(e);
+    r.objs.filter(o=>o.wall===i).forEach(o=>{const ty=TYPES[o.type],ow=o.w||.08,oh=o.h||.08,x=(o.x||0)+(o.w?o.w/2:0),y=(o.y||0)+(o.h?o.h/2:0);
+      const om=new THREE.Mesh(new THREE.BoxGeometry(ow,oh,.03),new THREE.MeshLambertMaterial({color:ty.c}));
+      om.position.set(a[0]+ux*x+nx*.02,y,a[1]+uy*x+ny*.02);om.rotation.y=-ang;t.g.add(om)})});
   const sh=new THREE.Shape(p.slice(0,-1).map(q=>new THREE.Vector2(q[0],-q[1])));const f=new THREE.Mesh(new THREE.ShapeGeometry(sh),floorM);f.rotation.x=-Math.PI/2;t.g.add(f);
   const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);t.center=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];
   t.dist=Math.max(4,Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))*1.8);cam3()}
-$('tab3d').onclick=()=>{$('plan').style.display='none';$('view3d').style.display='';$('tab3d').className='';$('tab2d').className='sec';if(!three){if(window.THREE)init3d();else alert('3D-Bibliothek nicht geladen')}else build3d()};
-$('tab2d').onclick=()=>{$('plan').style.display='';$('view3d').style.display='none';$('tab2d').className='';$('tab3d').className='sec'};
-// ---------- Export ----------
-function dl(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click()}
-$('btnSvg').onclick=()=>dl(R().name+'.svg',svgString(pts(R().walls)),'image/svg+xml');
+// ================= Tabs =================
+const panes={tab2d:'pane2d',tabWall:'paneWall',tab3d:'pane3d',tabPhoto:'panePhoto'};
+Object.keys(panes).forEach(tb=>$(tb).onclick=()=>{Object.entries(panes).forEach(([b,p])=>{$(p).style.display=b===tb?'':'none';$(b).className=b===tb?'':'sec'});
+  if(tb==='tab3d'){if(!window.THREE){alert('3D-Bibliothek nicht geladen');return}three?build3d():init3d()}
+  if(tb==='tabWall')drawWall();if(tb==='tabPhoto')drawPhoto()});
+// ================= Fotos (IndexedDB) =================
+let db=null;const dbReady=new Promise(res=>{try{const q=indexedDB.open('om_photos',1);q.onupgradeneeded=()=>q.result.createObjectStore('img');q.onsuccess=()=>{db=q.result;res()};q.onerror=()=>res()}catch(e){res()}});
+const idb=(mode,fn)=>new Promise((res,rej)=>{if(!db)return rej('kein Speicher');const tx=db.transaction('img',mode),st=tx.objectStore('img'),q=fn(st);tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)});
+const imgCache={};
+async function getImg(id){if(imgCache[id])return imgCache[id];await dbReady;const blob=await idb('readonly',s=>s.get(id));if(!blob)return null;
+  const im=new Image();im.src=URL.createObjectURL(blob);await im.decode();return imgCache[id]=im}
+let curPhoto=null,pendingMark=null,firstPt=null;
+async function addPhoto(file){if(!file)return;
+  const im=new Image();im.src=URL.createObjectURL(file);await im.decode();
+  const sc=Math.min(1,1600/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*sc;cv.height=im.height*sc;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.85));const id='p'+Date.now();
+  await dbReady;try{await idb('readwrite',s=>s.put(blob,id))}catch(e){alert('Foto konnte nicht gespeichert werden: '+e);return}
+  R().photos.push({id,marks:[]});curPhoto=R().photos.at(-1);save();renderThumbs();drawPhoto()}
+$('photoIn').onchange=e=>{addPhoto(e.target.files[0]);e.target.value=''};
+$('photoIn2').onchange=e=>{addPhoto(e.target.files[0]);e.target.value=''};
+async function renderThumbs(){const r=R();if(curPhoto&&!r.photos.includes(curPhoto))curPhoto=null;
+  const box=$('thumbs');box.innerHTML='';
+  for(const ph of r.photos){const im=await getImg(ph.id).catch(()=>null);if(!im)continue;const t=document.createElement('img');t.src=im.src;if(ph===curPhoto)t.className='sel';t.onclick=()=>{curPhoto=ph;renderThumbs();drawPhoto()};box.appendChild(t)}}
+async function drawPhoto(){const cv=$('photoCv'),on=!!curPhoto;cv.style.display=on?'':'none';$('photoTools').style.display=on?'':'none';if(!on)return;
+  const im=await getImg(curPhoto.id);if(!im)return;cv.width=im.width;cv.height=im.height;const g=cv.getContext('2d');g.drawImage(im,0,0);
+  const S=Math.max(cv.width,cv.height)/1000;
+  for(const mk of curPhoto.marks){const x1=mk.x1*cv.width,y1=mk.y1*cv.height;
+    if(mk.text!==undefined){label(g,mk.text,x1,y1,S,'#fff');continue}
+    const x2=mk.x2*cv.width,y2=mk.y2*cv.height,col=mk.v==null?'#ffd54a':'#ff3b30';
+    g.strokeStyle=col;g.fillStyle=col;g.lineWidth=4*S;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
+    const ang=Math.atan2(y2-y1,x2-x1);for(const [px,py,dir] of [[x1,y1,ang+Math.PI],[x2,y2,ang]]){g.beginPath();g.moveTo(px,py);g.lineTo(px-18*S*Math.cos(dir-.4),py-18*S*Math.sin(dir-.4));g.lineTo(px-18*S*Math.cos(dir+.4),py-18*S*Math.sin(dir+.4));g.closePath();g.fill()}
+    label(g,mk.v==null?'? messen':(mk.v.toFixed(3)+' m'),(x1+x2)/2,(y1+y2)/2,S,col)}
+  if(firstPt){g.fillStyle='#ffd54a';g.beginPath();g.arc(firstPt[0]*cv.width,firstPt[1]*cv.height,8*S,0,7);g.fill()}}
+function label(g,txt,x,y,S,col){g.font=`bold ${28*S}px sans-serif`;const w=g.measureText(txt).width;g.fillStyle='rgba(0,0,0,.7)';g.fillRect(x-w/2-8*S,y-20*S,w+16*S,40*S);g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y)}
+function savePhotoMarks(){save()}
+let textMode=false;
+$('photoCv').onclick=e=>{if(!curPhoto)return;const b=e.target.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+  if(textMode){const t=prompt('Text:');textMode=false;if(t){curPhoto.marks.push({x1:x,y1:y,text:t});save()}drawPhoto();return}
+  if(!firstPt){firstPt=[x,y];drawPhoto();return}
+  const mk={x1:firstPt[0],y1:firstPt[1],x2:x,y2:y,v:null};firstPt=null;curPhoto.marks.push(mk);
+  const useLast=lastVal!=null&&confirm(`Letzte Messung ${lastVal.toFixed(3)} m verwenden?\n(Abbrechen = jetzt neu mit dem Laser messen)`);
+  if(useLast)mk.v=lastVal;else{pendingMark=mk;active='photo';setActive('photo')}
+  save();drawPhoto()};
+$('pUndo').onclick=()=>{if(curPhoto&&curPhoto.marks.length){const m=curPhoto.marks.pop();if(m===pendingMark)pendingMark=null;save();drawPhoto()}};
+$('pText').onclick=()=>{textMode=true;alert('Jetzt die Stelle im Foto antippen')};
+$('pDel').onclick=async()=>{if(!curPhoto||!confirm('Foto löschen?'))return;const r=R();r.photos.splice(r.photos.indexOf(curPhoto),1);try{await idb('readwrite',s=>s.delete(curPhoto.id))}catch(e){}curPhoto=null;save();renderThumbs();drawPhoto()};
+$('pShare').onclick=()=>$('photoCv').toBlob(async blob=>{const name=(R().name||'Foto')+'-'+Date.now()+'.jpg',file=new File([blob],name,{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){}}else dl(name,blob)},'image/jpeg',.9);
+// ================= Export =================
+function dl(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$('btnSvg').onclick=()=>dl(R().name+'.svg',planSvg(),'image/svg+xml');
 $('btnJson').onclick=()=>dl('openmeasure.json',JSON.stringify(rooms,null,2),'application/json');
-$('btnCsv').onclick=()=>dl('openmeasure.csv','Raum;Wand;Laenge_m;Winkel;Hoehe_m\n'+rooms.flatMap(r=>r.walls.map((w,i)=>`${r.name};${i+1};${w.l};${w.a};${r.height}`)).join('\n'),'text/csv');
-$('fileIn').onchange=async e=>{try{rooms=JSON.parse(await e.target.files[0].text());cur=0;render()}catch(x){alert('Ungültige Datei')}};
-render();
+$('btnCsv').onclick=()=>{let s='Raum;Typ;Wand;Laenge/Abstand_m;Hoehe_m;Breite_m;Objekthoehe_m;Winkel/Notiz\n';
+  for(const r of rooms){s+=`${r.name};Raumhoehe;;;${r.height};;;\n`;r.walls.forEach((w,i)=>s+=`${r.name};Wand;${i+1};${w.l};;;;${w.a}\n`);
+    r.objs.forEach(o=>s+=`${r.name};${TYPES[o.type].n};${o.wall+1};${o.x??''};${o.y??''};${o.w??''};${o.h??''};${(o.note||'').replace(/;/g,',')}\n`)}
+  dl('openmeasure.csv','﻿'+s.replace(/\./g,','),'text/csv')};
+$('fileIn').onchange=async e=>{try{rooms=JSON.parse(await e.target.files[0].text());rooms.forEach(r=>{r.objs=r.objs||[];r.photos=r.photos||[]});cur=0;render()}catch(x){alert('Ungültige Datei')}};
+render();setActive('w:0');
 </script>
 </body>
 </html>
