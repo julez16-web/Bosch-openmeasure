@@ -86,6 +86,7 @@ details summary{cursor:pointer;font-weight:600}
     <button class="sec" id="tabWall">Wandansicht</button>
     <button class="sec" id="tab3d">3D</button>
     <button class="sec" id="tabPhoto">Foto</button>
+    <button class="sec" id="tabApt">Wohnung</button>
   </div>
   <div id="pane2d"><svg id="plan" class="view"></svg></div>
   <div id="paneWall" style="display:none">
@@ -93,6 +94,21 @@ details summary{cursor:pointer;font-weight:600}
     <svg id="wallView" class="view"></svg>
   </div>
   <div id="pane3d" style="display:none"><div id="view3d" class="view"></div><div class="muted">Ziehen = drehen, Pinch/Mausrad = zoomen.</div></div>
+  <div id="paneApt" style="display:none">
+    <div class="row">
+      <label class="btn">Grundriss laden<input type="file" id="planIn" accept="image/*" hidden></label>
+      <button class="sec" id="aCal">Maßstab</button>
+      <button class="sec" id="aMeas">Plan messen</button>
+      <button class="sec" id="aRot">↻ Raum drehen</button>
+    </div>
+    <div class="row">
+      <button class="sec" id="aZin">＋</button><button class="sec" id="aZout">－</button><button class="sec" id="aFit">Einpassen</button>
+      <label style="min-width:0">Plan-Deckkraft</label><input type="range" id="aOp" min="0.1" max="1" step="0.05" value="0.7" style="flex:1">
+    </div>
+    <div class="muted" id="aInfo">Grundriss laden, dann „Maßstab“: zwei Punkte auf dem Maßstabsbalken (z. B. 0 und 3 m) antippen.</div>
+    <svg id="aptSvg" class="view" style="height:460px"></svg>
+    <div class="muted" id="aSum"></div>
+  </div>
   <div id="panePhoto" style="display:none">
     <div class="row">
       <label class="btn">📷 Foto aufnehmen<input type="file" id="photoIn" accept="image/*" capture="environment" hidden></label>
@@ -224,7 +240,7 @@ function render(){
   if(ov&&+ov<r.walls.length)$('oWall').value=ov;if(wv&&+wv<r.walls.length)$('wvSel').value=wv;
   const p=pts(r.walls),gap=Math.hypot(p.at(-1)[0],p.at(-1)[1]),A=area(p.slice(0,-1)),U=r.walls.reduce((s,w)=>s+w.l,0);
   $('stats').textContent=`Fläche ${A.toFixed(2)} m² · Umfang ${U.toFixed(2)} m · Volumen ${(A*r.height).toFixed(2)} m³ · Wandfläche ${(U*r.height).toFixed(2)} m²`+(gap>0.02?` · ⚠ Raum offen (${gap.toFixed(2)} m)`:'');
-  renderObjs();draw2d();drawWall();if(three&&$('pane3d').style.display!=='none')build3d();renderThumbs();setActive(active);
+  renderObjs();draw2d();drawWall();if(three&&$('pane3d').style.display!=='none')build3d();renderThumbs();setActive(active);if($('paneApt').style.display!=='none')drawApt();
 }
 // ================= Objekte =================
 $('oWall').onchange=()=>{$('wvSel').value=$('oWall').value;drawWall()};
@@ -304,10 +320,10 @@ function build3d(){const t=three,r=R(),p=pts(r.walls),H=r.height||2.5,T=.12;
   const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);t.center=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];
   t.dist=Math.max(4,Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))*1.8);cam3()}
 // ================= Tabs =================
-const panes={tab2d:'pane2d',tabWall:'paneWall',tab3d:'pane3d',tabPhoto:'panePhoto'};
+const panes={tab2d:'pane2d',tabWall:'paneWall',tab3d:'pane3d',tabPhoto:'panePhoto',tabApt:'paneApt'};
 Object.keys(panes).forEach(tb=>$(tb).onclick=()=>{Object.entries(panes).forEach(([b,p])=>{$(p).style.display=b===tb?'':'none';$(b).className=b===tb?'':'sec'});
   if(tb==='tab3d'){if(!window.THREE){alert('3D-Bibliothek nicht geladen');return}three?build3d():init3d()}
-  if(tb==='tabWall')drawWall();if(tb==='tabPhoto')drawPhoto()});
+  if(tb==='tabWall')drawWall();if(tb==='tabApt')aptShow();if(tb==='tabPhoto')drawPhoto()});
 // ================= Fotos (IndexedDB) =================
 let db=null;const dbReady=new Promise(res=>{try{const q=indexedDB.open('om_photos',1);q.onupgradeneeded=()=>q.result.createObjectStore('img');q.onsuccess=()=>{db=q.result;res()};q.onerror=()=>res()}catch(e){res()}});
 const idb=(mode,fn)=>new Promise((res,rej)=>{if(!db)return rej('kein Speicher');const tx=db.transaction('img',mode),st=tx.objectStore('img'),q=fn(st);tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)});
@@ -351,6 +367,80 @@ $('pText').onclick=()=>{textMode=true;alert('Jetzt die Stelle im Foto antippen')
 $('pDel').onclick=async()=>{if(!curPhoto||!confirm('Foto löschen?'))return;const r=R();r.photos.splice(r.photos.indexOf(curPhoto),1);try{await idb('readwrite',s=>s.delete(curPhoto.id))}catch(e){}curPhoto=null;save();renderThumbs();drawPhoto()};
 $('pShare').onclick=()=>$('photoCv').toBlob(async blob=>{const name=(R().name||'Foto')+'-'+Date.now()+'.jpg',file=new File([blob],name,{type:'image/jpeg'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){}}else dl(name,blob)},'image/jpeg',.9);
+
+// ================= Wohnung / Grundriss-Hintergrund =================
+let apt=(()=>{try{return JSON.parse(localStorage.getItem('om_apt'))||{}}catch(e){return{}}})();
+const saveApt=()=>{try{localStorage.setItem('om_apt',JSON.stringify(apt))}catch(e){}};
+let planImg=null,aMode=null,aPts=[],aMeasure=null,vb=null;
+const ppm=()=>apt.ppm||100; // Pixel pro Meter im Plan
+const COLS=['#e53935','#1e88e5','#43a047','#fb8c00','#8e24aa','#00897b','#6d4c41','#d81b60','#3949ab','#7cb342'];
+async function loadPlan(){if(planImg||!apt.plan)return;planImg=await getImg('plan').catch(()=>null)}
+$('planIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const im=new Image();im.src=URL.createObjectURL(f);await im.decode();
+  const sc=Math.min(1,2400/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*sc;cv.height=im.height*sc;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));await dbReady;
+  try{await idb('readwrite',st=>st.put(blob,'plan'))}catch(x){alert('Speichern fehlgeschlagen: '+x);return}
+  delete imgCache.plan;planImg=null;apt={plan:1,w:cv.width,h:cv.height,ppm:null};rooms.forEach(r=>delete r.pos);saveApt();save();
+  await loadPlan();vb=null;aMode='cal';aPts=[];aptMsg();drawApt()};
+function aptMsg(){$('aInfo').textContent=aMode==='cal'?(aPts.length?'Zweiten Punkt antippen…':'Maßstab: ersten Punkt antippen (z. B. 0 m am Maßstabsbalken)')
+  :aMode==='meas'?(aPts.length?'Zweiten Punkt antippen…':'Plan messen: zwei Punkte antippen')
+  :apt.ppm?'Raum antippen = auswählen, ziehen = verschieben. Leerfläche ziehen = Plan verschieben, Pinch = zoomen.':'Noch kein Maßstab – „Maßstab“ antippen.';
+  $('aCal').className=aMode==='cal'?'':'sec';$('aMeas').className=aMode==='meas'?'':'sec'}
+$('aCal').onclick=()=>{aMode=aMode==='cal'?null:'cal';aPts=[];aptMsg();drawApt()};
+$('aMeas').onclick=()=>{aMode=aMode==='meas'?null:'meas';aPts=[];aMeasure=null;aptMsg();drawApt()};
+$('aRot').onclick=()=>{const r=R();if(!r.pos)return;r.pos.rot=((r.pos.rot||0)+90)%360;save();drawApt()};
+$('aOp').oninput=()=>{const im=$('aptSvg').querySelector('image');if(im)im.setAttribute('opacity',$('aOp').value)};
+$('aZin').onclick=()=>zoom(.8);$('aZout').onclick=()=>zoom(1.25);$('aFit').onclick=()=>{vb=null;drawApt()};
+function zoom(f,cx,cy){if(!vb)return;cx??=vb.x+vb.w/2;cy??=vb.y+vb.h/2;vb={x:cx-(cx-vb.x)*f,y:cy-(cy-vb.y)*f,w:vb.w*f,h:vb.h*f};setVB()}
+function setVB(){$('aptSvg').setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`)}
+function fitVB(){const el=$('aptSvg'),asp=el.clientHeight/el.clientWidth||1;let W,H;
+  if(apt.plan){W=apt.w/ppm();H=apt.h/ppm()}else{const bb=allBounds();W=bb[2]-bb[0]+2;H=bb[3]-bb[1]+2}
+  const w=Math.max(W,H/asp),h=w*asp;vb={x:(apt.plan?0:allBounds()[0]-1)-(w-W)/2,y:(apt.plan?0:allBounds()[1]-1)-(h-H)/2,w,h}}
+function allBounds(){let b=[0,0,5,5];rooms.forEach(r=>{if(!r.pos)return;roomPts(r).forEach(([x,y])=>{b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y)})});return b}
+function roomPts(r){const p=pts(r.walls).slice(0,-1),o=r.pos||{x:0,y:0,rot:0},a=(o.rot||0)*Math.PI/180,c=Math.cos(a),s2=Math.sin(a);return p.map(([x,y])=>[o.x+x*c-y*s2,o.y+x*s2+y*c])}
+async function aptShow(){await loadPlan();vb=null;aptMsg();drawApt()}
+function drawApt(){const el=$('aptSvg');if(!el.clientWidth)return;
+  rooms.forEach((r,i)=>{if(!r.pos){const W=apt.plan?apt.w/ppm():6,H=apt.plan?apt.h/ppm():6;r.pos={x:W*(.3+.1*(i%4)),y:H*(.3+.1*Math.floor(i/4)%4),rot:0}}});
+  if(!vb)fitVB();setVB();const fs=vb.w/30;let s='';
+  if(planImg)s+=`<image href="${planImg.src}" x="0" y="0" width="${apt.w/ppm()}" height="${apt.h/ppm()}" opacity="${$('aOp').value}"/>`;
+  let tot=0;
+  rooms.forEach((r,i)=>{const P=roomPts(r),col=COLS[i%COLS.length],A=area(P);tot+=A;
+    const cx=P.reduce((t,q)=>t+q[0],0)/P.length,cy=P.reduce((t,q)=>t+q[1],0)/P.length;
+    s+=`<polygon data-room="${i}" points="${P.map(q=>q.join(',')).join(' ')}" fill="${col}" fill-opacity="${i===cur?.35:.18}" stroke="${col}" stroke-width="${i===cur?fs*.18:fs*.1}" stroke-linejoin="round" style="cursor:move"/>`;
+    s+=`<text x="${cx}" y="${cy}" font-size="${fs*.9}" text-anchor="middle" fill="${col}" font-weight="bold" font-family="sans-serif" pointer-events="none" stroke="#fff" stroke-width="${fs*.15}" paint-order="stroke">${esc(r.name)}</text>`;
+    s+=`<text x="${cx}" y="${cy+fs}" font-size="${fs*.7}" text-anchor="middle" fill="${col}" font-family="sans-serif" pointer-events="none" stroke="#fff" stroke-width="${fs*.12}" paint-order="stroke">${A.toFixed(2)} m²</text>`});
+  const dot=(q,c)=>`<circle cx="${q[0]}" cy="${q[1]}" r="${fs*.25}" fill="${c}" stroke="#fff" stroke-width="${fs*.06}"/>`;
+  aPts.forEach(q=>s+=dot(q,'#ffb300'));
+  if(aMeasure){const[a,b]=aMeasure,d=Math.hypot(b[0]-a[0],b[1]-a[1]);s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ff3b30" stroke-width="${fs*.12}"/>`+dot(a,'#ff3b30')+dot(b,'#ff3b30');
+    s+=`<text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-fs*.4}" font-size="${fs}" text-anchor="middle" fill="#ff3b30" font-weight="bold" font-family="sans-serif" stroke="#fff" stroke-width="${fs*.15}" paint-order="stroke">${d.toFixed(2)} m (Plan)</text>`}
+  el.innerHTML=s;
+  $('aSum').textContent=`Gemessene Fläche gesamt: ${tot.toFixed(2)} m² in ${rooms.length} Räumen`+(apt.ppm?` · Maßstab ${apt.ppm.toFixed(1)} px/m`:'')}
+// Eingabe: Tippen, Ziehen, Pinch
+(()=>{const el=$('aptSvg'),ptrs=new Map();let drag=null,moved=false,pinch0=null;
+  const toSvg=(cx,cy)=>{const b=el.getBoundingClientRect();return[vb.x+(cx-b.left)/b.width*vb.w,vb.y+(cy-b.top)/b.height*vb.h]};
+  el.addEventListener('pointerdown',e=>{if(!vb)return;el.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=false;
+    if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),vb:{...vb},c:toSvg((a[0]+b[0])/2,(a[1]+b[1])/2)};drag=null;return}
+    const ri=e.target.dataset&&e.target.dataset.room;
+    if(!aMode&&ri!==undefined){const i=+ri;if(i!==cur){cur=i;render();setActive('w:0')}drag={room:R(),start:toSvg(e.clientX,e.clientY),pos:{...R().pos}}}
+    else drag={pan:true,start:[e.clientX,e.clientY],vb:{...vb}}});
+  el.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pinch0&&ptrs.size===2){const[a,b]=[...ptrs.values()],f=pinch0.d/Math.hypot(a[0]-b[0],a[1]-b[1]),c=pinch0.c;vb={x:c[0]-(c[0]-pinch0.vb.x)*f,y:c[1]-(c[1]-pinch0.vb.y)*f,w:pinch0.vb.w*f,h:pinch0.vb.h*f};setVB();moved=true;return}
+    if(!drag)return;
+    if(drag.room){const q=toSvg(e.clientX,e.clientY),dx=q[0]-drag.start[0],dy=q[1]-drag.start[1];if(Math.abs(dx)+Math.abs(dy)>vb.w/200)moved=true;drag.room.pos.x=drag.pos.x+dx;drag.room.pos.y=drag.pos.y+dy;drawApt()}
+    else{const b=el.getBoundingClientRect(),dx=(e.clientX-drag.start[0])/b.width*drag.vb.w,dy=(e.clientY-drag.start[1])/b.height*drag.vb.h;if(Math.abs(e.clientX-drag.start[0])+Math.abs(e.clientY-drag.start[1])>6){moved=true;vb={...drag.vb,x:drag.vb.x-dx,y:drag.vb.y-dy};setVB()}}});
+  const up=e=>{const wasTap=!moved&&ptrs.size===1;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=null;
+    if(drag&&drag.room&&moved)save();
+    if(wasTap&&aMode&&drag&&drag.pan){const q=toSvg(e.clientX,e.clientY);aPts.push(q);
+      if(aPts.length===2){const[a,b]=aPts;
+        if(aMode==='cal'){const dPlanPx=Math.hypot(b[0]-a[0],b[1]-a[1])*ppm();const m=parseFloat((prompt('Wie lang ist diese Strecke in Wirklichkeit (m)?','3')||'').replace(',','.'));
+          if(m>0){const old=ppm();apt.ppm=dPlanPx/m;rooms.forEach(r=>{if(r.pos){r.pos.x*=old/apt.ppm;r.pos.y*=old/apt.ppm}});saveApt();save();vb=null}}
+        else aMeasure=[a,b];
+        aPts=[];aMode=null}
+      aptMsg();drawApt()}
+    drag=null};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  el.addEventListener('wheel',e=>{if(!vb)return;e.preventDefault();const q=toSvg(e.clientX,e.clientY);zoom(e.deltaY>0?1.15:.87,q[0],q[1])},{passive:false});
+})();
 // ================= Export =================
 function dl(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 $('btnSvg').onclick=()=>dl(R().name+'.svg',planSvg(),'image/svg+xml');
